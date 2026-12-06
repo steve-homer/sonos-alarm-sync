@@ -137,7 +137,7 @@ them in the Sonos app too.
 ```sh
 uv sync
 uv run sonos-alarm-sync login         # once
-uv run sonos-alarm-sync show          # the alarm events it can see, and how it reads them
+uv run sonos-alarm-sync show --all    # the next 7 days of events, and how each is read
 uv run sonos-alarm-sync rooms         # Sonos rooms, favourites and alarms
 uv run sonos-alarm-sync sync --dry-run
 uv run sonos-alarm-sync sync

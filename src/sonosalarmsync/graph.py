@@ -56,6 +56,10 @@ class Graph:
         self._save_cache()
         return result.get("id_token_claims", {}).get("preferred_username", "?")
 
+    def account(self) -> str:
+        accounts = self.app.get_accounts()
+        return accounts[0].get("username", "?") if accounts else "(nobody: run login)"
+
     def _token(self) -> str:
         accounts = self.app.get_accounts()
         result = self.app.acquire_token_silent(self.scopes, account=accounts[0]) if accounts else None
