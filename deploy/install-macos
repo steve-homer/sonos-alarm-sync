@@ -1,0 +1,65 @@
+#!/bin/bash
+# Install (or reinstall) a macOS LaunchAgent that runs `sonos-alarm-sync sync`
+# from this checkout every 5 minutes while you are logged in.
+#
+#   deploy/install-macos              install, or reinstall after moving the checkout
+#   deploy/install-macos --uninstall  stop it and remove it
+#   INTERVAL=120 deploy/install-macos run every 2 minutes instead
+#
+# Log: ~/Library/Logs/sonos-alarm-sync.log
+# Unlike the Linux `run` script, this does not git-pull: update with `git pull` yourself.
+set -euo pipefail
+
+LABEL=local.sonos-alarm-sync
+PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
+LOG=$HOME/Library/Logs/sonos-alarm-sync.log
+DOMAIN=gui/$(id -u)
+
+launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
+if [[ ${1:-} == --uninstall ]]; then
+    rm -f "$PLIST"
+    echo "Removed $LABEL. Alarms it already created stay on Sonos until you delete them."
+    exit 0
+fi
+
+DIR=$(cd "$(dirname "$0")/.." && pwd -P)
+UV=$(command -v uv) || { echo "uv is not on PATH; install it first (brew install uv)" >&2; exit 1; }
+INTERVAL=${INTERVAL:-300}
+STATE=$HOME/.local/state/sonos-alarm-sync
+
+[[ -f $STATE/token-cache.json ]] || echo "warning: not signed in yet; run: uv run sonos-alarm-sync login" >&2
+(cd "$DIR" && "$UV" sync -q --locked --no-dev)
+
+mkdir -p "$(dirname "$PLIST")" "$(dirname "$LOG")"
+cat >"$PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>$LABEL</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>$UV</string>
+        <string>run</string>
+        <string>--locked</string>
+        <string>--no-dev</string>
+        <string>sonos-alarm-sync</string>
+        <string>sync</string>
+    </array>
+    <key>WorkingDirectory</key><string>$DIR</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key><string>$(dirname "$UV"):/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>STATE_DIRECTORY</key><string>$STATE</string>
+    </dict>
+    <key>StartInterval</key><integer>$INTERVAL</integer>
+    <key>RunAtLoad</key><true/>
+    <key>StandardOutPath</key><string>$LOG</string>
+    <key>StandardErrorPath</key><string>$LOG</string>
+</dict>
+</plist>
+PLIST
+plutil -lint -s "$PLIST"
+launchctl bootstrap "$DOMAIN" "$PLIST"
+echo "Installed $LABEL: runs every $((INTERVAL / 60)) min from $DIR"
+echo "Log: tail -f $LOG"

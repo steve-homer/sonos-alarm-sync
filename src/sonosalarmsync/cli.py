@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import datetime
 
 from . import config, state
 from .graph import Graph, GraphError
@@ -55,9 +56,17 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"  alarm {aid}: {s.start_time:%H:%M} {s.recurrence:<9} {names.get(s.room_uid, '?'):<14}"
                       f" vol {s.volume:<3} {'on ' if s.enabled else 'off'}{'  (managed)' if aid in owned else ''}")
         elif args.cmd == "sync":
-            sys.exit(1 if run(cfg, graph(), Sonos(cfg.sonos_host), dry_run=args.dry_run) else 0)
+            sys.exit(1 if run(cfg, graph(), Sonos(cfg.sonos_host), dry_run=args.dry_run, out=_log) else 0)
     except (GraphError, SonosError) as e:
+        if args.cmd == "sync":
+            _log(f"error: {e}")
+            sys.exit(1)
         sys.exit(str(e))
+
+
+def _log(line: str) -> None:
+    """Timestamped, because launchd's log file (unlike journald) adds no times."""
+    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} {line}", flush=True)
 
 
 if __name__ == "__main__":

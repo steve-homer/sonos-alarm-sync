@@ -4,8 +4,10 @@ Turns events in a Microsoft 365 / Outlook.com calendar whose subject starts
 with `ALARM:` into real Sonos alarms. They show in the Sonos app, can be
 snoozed, and ring even if this service is down at the time.
 
-A Linux server on the same network as the speakers runs `run` every few
-minutes from a systemd timer. Each run:
+A computer on the same network as the speakers runs it every few minutes: a
+Mac with a LaunchAgent ([Running on a Mac](#running-on-a-mac)) or a Linux
+server with a systemd timer ([Linux server setup](#linux-server-setup)).
+Each run:
 
 1. reads the calendar through Microsoft Graph, for the next `lookahead_hours`;
 2. turns each `ALARM:` event into the alarm it asks for;
@@ -68,14 +70,49 @@ the same network as them.
 3. API permissions → Add → Microsoft Graph → Delegated → `Calendars.ReadWrite`
    (`Calendars.Read` is enough with `mark_events = false`).
 4. Put the *Application (client) ID* in `config.toml` as `client_id`.
-5. On the server, as the user the job runs as: `uv run sonos-alarm-sync login`,
-   then open the link it prints and enter the code.
+5. On the machine that runs it, as the user it runs as:
+   `uv run sonos-alarm-sync login`, then open the link it prints and enter the code.
 
 The refresh token is cached in `$STATE_DIRECTORY/token-cache.json` (mode 600)
 and renewed on every run. If a run reports that the sign-in expired (for
 example after a password change, or ~90 days without a run), run `login` again.
 
-## Server setup
+## Running on a Mac
+
+```sh
+brew install uv
+git clone https://github.com/steve-homer/sonos-alarm-sync.git && cd sonos-alarm-sync
+uv sync
+uv run sonos-alarm-sync login
+uv run sonos-alarm-sync rooms            # allow "find devices on your local network" if asked
+uv run sonos-alarm-sync sync --dry-run
+deploy/install-macos                     # run every 5 minutes from now on
+tail -f ~/Library/Logs/sonos-alarm-sync.log
+```
+
+`deploy/install-macos` writes `~/Library/LaunchAgents/local.sonos-alarm-sync.plist`
+and loads it; `deploy/install-macos --uninstall` removes it. Run the installer
+again after moving the checkout. It runs the checkout as it is: update it with
+`git pull` (the Linux `run` script pulls by itself).
+
+Things to know on a Mac:
+
+- **It only runs while you are logged in and the Mac is awake.** An alarm that
+  is already on Sonos rings whether the Mac is on or not; what a sleeping Mac
+  misses is creating, changing or removing alarms. An event made the night
+  before is picked up as long as the Mac runs a sync before it sleeps or after
+  it wakes, before the alarm time. To keep it awake: System Settings → Energy
+  (or Battery → Options) → *Prevent automatic sleeping when the display is off*.
+- **Local Network permission.** macOS asks before a program can reach devices on
+  your network. If the log says *No Sonos speakers found* (or connections to the
+  speakers time out) while `rooms` works in Terminal, look in System Settings →
+  Privacy & Security → Local Network and turn on the entry for `uv` or `python`.
+  Setting `sonos_host` to a speaker's IP avoids multicast discovery but still
+  needs this permission.
+- The sign-in is cached in `~/.local/state/sonos-alarm-sync/`, the same folder
+  `login` uses in Terminal, so signing in once covers both.
+
+## Linux server setup
 
 The server follows the `/srv/jobs` convention, as getPoolCal does: an
 unprivileged `jobs` user, uv and user-level systemd units. It needs to reach
@@ -83,7 +120,7 @@ the speakers by multicast; if discovery fails, set `sonos_host` to one speaker's
 IP address.
 
 ```sh
-# as jobs:
+# on the server, as jobs:
 /srv/jobs/new-job sonos-alarm-sync https://github.com/steve-homer/sonos-alarm-sync.git "*:0/5"
 cd /srv/jobs/sonos-alarm-sync
 STATE_DIRECTORY=~/.local/state/sonos-alarm-sync uv run sonos-alarm-sync login
