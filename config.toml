@@ -2,7 +2,7 @@
 
 # The Entra app registration (see README). "consumers" for an Outlook.com /
 # Microsoft 365 Personal or Family account; your tenant id for a work account.
-client_id = ""
+client_id = "49d2a010-2c5f-453d-a648-4654dffcc707"
 tenant = "consumers"
 
 # Calendar to read, by name. "" = your default calendar.
