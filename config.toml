@@ -1,0 +1,31 @@
+# Settings for sonos-alarm-sync (committed: nothing in here is secret).
+
+# The Entra app registration (see README). "consumers" for an Outlook.com /
+# Microsoft 365 Personal or Family account; your tenant id for a work account.
+client_id = ""
+tenant = "consumers"
+
+# Calendar to read, by name. "" = your default calendar.
+calendar = ""
+
+# Events whose subject starts with this become alarms.
+subject_prefix = "ALARM:"
+
+# Must match the time zone set for the speakers in the Sonos app.
+time_zone = "Europe/London"
+
+# Alarms are created when an event is this close (at most 24: a Sonos alarm has
+# a time of day but no date, so it can only be set less than a day ahead).
+lookahead_hours = 23
+
+# Used when the event says nothing else.
+default_room = "Bedroom"
+default_volume = 20
+default_duration_minutes = 30   # for zero-length events
+
+# Tag alarm events "Sonos ✓" / "Sonos ✗" in Outlook. Needs Calendars.ReadWrite;
+# false asks only for Calendars.Read (run `login` again after changing it).
+mark_events = true
+
+# A speaker's IP address, if multicast discovery does not find the speakers.
+sonos_host = ""

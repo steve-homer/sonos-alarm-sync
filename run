@@ -1,0 +1,27 @@
+#!/bin/bash
+# Alarm sync, run every few minutes by job@sonos-alarm-sync.service on the jobs server
+# (see /srv/jobs/README.md).
+#
+#   1. update this checkout to the latest origin/main (a failure only warns: the
+#      sync must still run when GitHub is unreachable);
+#   2. sync the Sonos alarms with the calendar.
+#
+#   STATE_DIRECTORY  token cache and owned-alarm list (set by systemd;
+#                    default ~/.local/state/sonos-alarm-sync)
+set -euo pipefail
+
+main() {
+    export STATE_DIRECTORY=${STATE_DIRECTORY:-$HOME/.local/state/sonos-alarm-sync}
+    mkdir -p "$STATE_DIRECTORY"
+    cd "$(dirname "$(readlink -f "$0")")"
+
+    if git fetch -q origin main 2>/dev/null; then
+        git reset -q --hard origin/main
+    else
+        echo "warning: git fetch failed; running the current checkout" >&2
+    fi
+    exec uv run --locked --no-dev sonos-alarm-sync sync
+}
+
+# Bash reads a script as it runs, and step 1 can rewrite this file: parse it all first.
+main "$@"; exit
